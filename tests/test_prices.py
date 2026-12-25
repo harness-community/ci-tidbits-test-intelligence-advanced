@@ -1,4 +1,4 @@
-from cinema.prices import ticket
+from cinema.prices import group, ticket
 
 
 def test_adult():
@@ -11,3 +11,7 @@ def test_child():
 
 def test_student():
     assert ticket("student") == 9
+
+
+def test_group():
+    assert group("adult", 10) == 108
