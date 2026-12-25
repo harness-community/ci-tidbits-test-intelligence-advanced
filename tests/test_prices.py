@@ -7,3 +7,7 @@ def test_adult():
 
 def test_child():
     assert ticket("child") == 8
+
+
+def test_student():
+    assert ticket("student") == 9
