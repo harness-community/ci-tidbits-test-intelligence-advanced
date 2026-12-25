@@ -1,0 +1,91 @@
+pipeline:
+  name: Test Intelligence Advanced
+  identifier: Test_Intelligence_Advanced
+  # Change these two to your own organization and project.
+  orgIdentifier: Playground
+  projectIdentifier: tidbits
+  properties:
+    ci:
+      codebase:
+        # Your GitHub connector, and your copy of this repo.
+        # The README explains what goes in repoName.
+        connectorRef: Github_Public
+        repoName: harness-community/ci-tidbits-test-intelligence-advanced
+        build: <+input>
+  stages:
+    - stage:
+        name: Test
+        identifier: test
+        type: CI
+        spec:
+          # Test Intelligence needs this, to see which files changed.
+          cloneCodebase: true
+          platform:
+            os: Linux
+            arch: Amd64
+          # Harness Cloud: a fresh machine for every build.
+          runtime:
+            type: Cloud
+            spec: {}
+          execution:
+            steps:
+              # 1. The fast answer: only the tests that your change can break,
+              #    and -x stops at the first one that fails.
+              - step:
+                  name: Quick Tests
+                  identifier: quick_tests
+                  type: Test
+                  spec:
+                    shell: Bash
+                    command: |-
+                      python3 -m pip install -q -r requirements.txt
+                      python3 -m pytest -x --junitxml=results.xml
+                    # This line turns on Test Intelligence.
+                    intelligenceMode: true
+                    # Shows the test results on the Tests tab.
+                    reports:
+                      type: JUnit
+                      spec:
+                        paths:
+                          - results.xml
+              # 2. Every test, to measure coverage. A Run step never skips tests.
+              - step:
+                  name: Full Tests
+                  identifier: full_tests
+                  type: Run
+                  spec:
+                    shell: Bash
+                    command: |-
+                      python3 -m pip install -q -r requirements.txt
+                      python3 -m pytest --cov=cinema --cov-report=term --cov-report=lcov:lcov.info
+              # 3. The tests have to run more than 80% of all the code.
+              - step:
+                  name: Coverage Gate
+                  identifier: coverage_gate
+                  type: Run
+                  spec:
+                    shell: Bash
+                    command: |-
+                      curl -fsSL https://raw.githubusercontent.com/harness/cli/main/install.sh | sh -s -- --core --non-interactive --install-dir "$PWD/bin"
+                      bin/harness push coverage --file=lcov.info --base=origin/main
+                      bin/harness execute coverage:wait_until --gt=80 --wait-timeout=1m
+              # 4. And more than 80% of the lines that this branch changed.
+              - step:
+                  name: New Code Gate
+                  identifier: new_code_gate
+                  type: Run
+                  # A run of main has no new lines to compare, so it skips this step.
+                  when:
+                    stageStatus: Success
+                    condition: <+codebase.build.type> == "PR" || <+codebase.branch> != "main"
+                  spec:
+                    shell: Bash
+                    command: bin/harness execute coverage:wait_until --patch-gt=80 --wait-timeout=1m
+              # Only runs when everything above passed.
+              - step:
+                  name: Release
+                  identifier: release
+                  type: Run
+                  spec:
+                    shell: Bash
+                    command: echo "Every check passed. This is where you'd release."
