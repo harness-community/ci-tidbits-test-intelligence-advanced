@@ -9,7 +9,7 @@ def ticket(kind):
     """The price for one person."""
     if kind == "child":
         return CHILD
-    if kind == "students":
+    if kind == "student":
         return STUDENT
     return ADULT
 
